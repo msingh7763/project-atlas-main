@@ -235,6 +235,7 @@ def run_pipeline(
     max_frames: int = 0,
     watch_seconds: float = 0.0,
     no_video_out: bool = False,
+    realtime: bool = False,
 ) -> dict:
     if bool(video_path) == bool(live_source):
         raise ValueError("Provide exactly one of --video or --live.")
@@ -277,6 +278,11 @@ def run_pipeline(
                 frame_count += 1
                 if max_frames > 0 and frame_count >= max_frames:
                     break
+                if realtime and nominal_fps > 0:
+                    dt = time.perf_counter() - t0
+                    target_dt = 1.0 / nominal_fps
+                    if dt < target_dt:
+                        time.sleep(target_dt - dt)
     finally:
         tracker.close()
         if writer is not None:
@@ -311,6 +317,7 @@ def main() -> None:
     parser.add_argument("--max-frames", type=int, default=0, help="Stop after N frames (0 = all)")
     parser.add_argument("--watch-seconds", type=float, default=0.0, help="Watch live frame_dir for N seconds")
     parser.add_argument("--no-video-out", action="store_true", help="Skip writing annotated.mp4 (max throughput)")
+    parser.add_argument("--realtime", action="store_true", help="Pace video file playback at nominal FPS")
     args = parser.parse_args()
 
     summary = run_pipeline(
@@ -323,6 +330,7 @@ def main() -> None:
         max_frames=args.max_frames,
         watch_seconds=args.watch_seconds,
         no_video_out=args.no_video_out,
+        realtime=args.realtime,
     )
     print(json.dumps(summary, indent=2))
 

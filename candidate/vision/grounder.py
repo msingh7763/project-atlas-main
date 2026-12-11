@@ -67,6 +67,7 @@ class GroundingResult:
     latency_ms: float
     raw_label: str = ""
     error: Optional[str] = None
+    source_frame_rgb: Optional[np.ndarray] = None
 
 
 GROUNDING_SYSTEM_PROMPT = (
@@ -418,6 +419,12 @@ class VisionGrounder:
             or f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         )
         b64 = _encode_jpeg_b64(frame_rgb)
+        gen_cfg: dict[str, Any] = {
+            "temperature": 0.0,
+            "responseMimeType": "application/json",
+        }
+        if "2.5" in model.lower() or "2.5" in url.lower():
+            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
         payload = {
             "systemInstruction": {"parts": [{"text": GROUNDING_SYSTEM_PROMPT}]},
             "contents": [
@@ -429,10 +436,7 @@ class VisionGrounder:
                     ],
                 }
             ],
-            "generationConfig": {
-                "temperature": 0.0,
-                "responseMimeType": "application/json",
-            },
+            "generationConfig": gen_cfg,
         }
         headers = {
             "Content-Type": "application/json",
@@ -514,6 +518,7 @@ class AsyncGroundingWorker:
                 self._busy = True
 
             result = self.grounder.ground(frame_copy, prompt, ts_ms)
+            result.source_frame_rgb = frame_copy
             now_ms = time.perf_counter() * 1000.0
 
             with self._cond:

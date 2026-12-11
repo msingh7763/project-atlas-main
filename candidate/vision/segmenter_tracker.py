@@ -332,49 +332,82 @@ class SegmenterTracker:
         return (labeled == best_idx), best_score
 
     def _segment_from_grounding(self, frame_rgb: np.ndarray, gr: GroundingResult) -> Optional[tuple[np.ndarray, list[int]]]:
+        ref_frame = gr.source_frame_rgb if gr.source_frame_rgb is not None else frame_rgb
+        rh, rw = ref_frame.shape[:2]
         h, w = frame_rgb.shape[:2]
         assert gr.bbox_norm is not None
-        x1 = max(0, min(w - 2, int(round(gr.bbox_norm[0] * w))))
-        y1 = max(0, min(h - 2, int(round(gr.bbox_norm[1] * h))))
-        x2 = max(x1 + 2, min(w, int(round(gr.bbox_norm[2] * w))))
-        y2 = max(y1 + 2, min(h, int(round(gr.bbox_norm[3] * h))))
-        bbox = [x1, y1, x2 - x1, y2 - y1]
+        x1 = max(0, min(rw - 2, int(round(gr.bbox_norm[0] * rw))))
+        y1 = max(0, min(rh - 2, int(round(gr.bbox_norm[1] * rh))))
+        x2 = max(x1 + 2, min(rw, int(round(gr.bbox_norm[2] * rw))))
+        y2 = max(y1 + 2, min(rh, int(round(gr.bbox_norm[3] * rh))))
+        bbox_ref = [x1, y1, x2 - x1, y2 - y1]
 
-        model = AppearanceModel.fit(frame_rgb, bbox)
+        # Fit appearance model on the EXACT frame the VLM grounded (handles moving objects across API latency)
+        model = AppearanceModel.fit(ref_frame, bbox_ref)
 
-        pad_x = max(20, int(0.35 * bbox[2]))
-        pad_y = max(20, int(0.35 * bbox[3]))
+        pad_x = max(20, int(0.35 * bbox_ref[2]))
+        pad_y = max(20, int(0.35 * bbox_ref[3]))
         rx1 = max(0, x1 - pad_x)
         ry1 = max(0, y1 - pad_y)
-        rx2 = min(w, x2 + pad_x)
-        ry2 = min(h, y2 + pad_y)
+        rx2 = min(rw, x2 + pad_x)
+        ry2 = min(rh, y2 + pad_y)
 
-        roi_scores = model.score_roi(frame_rgb[ry1:ry2, rx1:rx2])
+        ref_roi_scores = model.score_roi(ref_frame[ry1:ry2, rx1:rx2])
         cx_loc = 0.5 * (x1 + x2) - rx1
         cy_loc = 0.5 * (y1 + y2) - ry1
-        sigma = max(18.0, 0.65 * max(bbox[2], bbox[3]))
-        min_area = max(20, int(0.08 * bbox[2] * bbox[3]))
+        sigma = max(18.0, 0.65 * max(bbox_ref[2], bbox_ref[3]))
+        min_area = max(20, int(0.08 * bbox_ref[2] * bbox_ref[3]))
 
-        roi_mask, _ = self._clean_and_pick_component(
-            roi_scores,
+        ref_roi_mask, _ = self._clean_and_pick_component(
+            ref_roi_scores,
             pred_center_local=(cx_loc, cy_loc),
-            expected_area=float(bbox[2] * bbox[3] * 0.72),
+            expected_area=float(bbox_ref[2] * bbox_ref[3] * 0.72),
             min_area_px=min_area,
             threshold=0.35,
             spatial_sigma=sigma,
         )
-        if roi_mask.sum() < min_area:
-            return None
+        if ref_roi_mask.sum() >= min_area:
+            ref_full_mask = np.zeros((rh, rw), dtype=bool)
+            ref_full_mask[ry1:ry2, rx1:rx2] = ref_roi_mask
+            ref_geom = extract_mask_geometry(ref_full_mask)
+            model = AppearanceModel.fit(ref_frame, ref_geom["bbox"], fg_mask_hint=ref_full_mask)
+            model.ref_area_px = float(ref_geom["area_px"])
+            model.ref_w = float(ref_geom["bbox"][2])
+            model.ref_h = float(ref_geom["bbox"][3])
 
-        full_mask = np.zeros((h, w), dtype=bool)
-        full_mask[ry1:ry2, rx1:rx2] = roi_mask
-        # Refine appearance model with the segmented pixel mask
-        geom = extract_mask_geometry(full_mask)
-        self.appearance = AppearanceModel.fit(frame_rgb, geom["bbox"], fg_mask_hint=full_mask)
-        self.appearance.ref_area_px = float(geom["area_px"])
-        self.appearance.ref_w = float(geom["bbox"][2])
-        self.appearance.ref_h = float(geom["bbox"][3])
-        return full_mask, geom["bbox"]
+        self.appearance = model
+
+        # Locate the segmented object in the CURRENT frame (local ROI first, then full-frame scan if moved)
+        cx1 = max(0, min(w - 2, int(round(gr.bbox_norm[0] * w))))
+        cy1 = max(0, min(h - 2, int(round(gr.bbox_norm[1] * h))))
+        cx2 = max(cx1 + 2, min(w, int(round(gr.bbox_norm[2] * w))))
+        cy2 = max(cy1 + 2, min(h, int(round(gr.bbox_norm[3] * h))))
+        crx1 = max(0, cx1 - pad_x)
+        cry1 = max(0, cy1 - pad_y)
+        crx2 = min(w, cx2 + pad_x)
+        cry2 = min(h, cy2 + pad_y)
+
+        cur_scores = model.score_roi(frame_rgb[cry1:cry2, crx1:crx2])
+        cur_mask, _ = self._clean_and_pick_component(
+            cur_scores,
+            pred_center_local=(0.5 * (cx1 + cx2) - crx1, 0.5 * (cy1 + cy2) - cry1),
+            expected_area=model.ref_area_px,
+            min_area_px=min_area,
+            threshold=0.35,
+            spatial_sigma=sigma,
+        )
+        if cur_mask.sum() >= min_area:
+            full_mask = np.zeros((h, w), dtype=bool)
+            full_mask[cry1:cry2, crx1:crx2] = cur_mask
+            geom = extract_mask_geometry(full_mask)
+            return full_mask, geom["bbox"]
+
+        # Object moved during VLM latency: locate via full-frame appearance scan on current frame
+        moved_mask = self._full_frame_appearance_scan(frame_rgb)
+        if moved_mask is not None:
+            geom = extract_mask_geometry(moved_mask)
+            return moved_mask, geom["bbox"]
+        return None
 
     def _track_local_roi(self, frame_rgb: np.ndarray) -> Optional[np.ndarray]:
         if self.appearance is None or self.prev_centroid is None or self.prev_bbox is None:
