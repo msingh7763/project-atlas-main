@@ -237,6 +237,7 @@ def run_pipeline(
     no_video_out: bool = False,
     realtime: bool = False,
     no_init_wait: bool = False,
+    show: bool = False,
 ) -> dict:
     if bool(video_path) == bool(live_source):
         raise ValueError("Provide exactly one of --video or --live.")
@@ -274,6 +275,14 @@ def run_pipeline(
     status_counts: dict[str, int] = {"TRACKING": 0, "REACQUIRING": 0, "LOST": 0}
     frame_count = 0
 
+    cv2_mod = None
+    if show:
+        try:
+            import cv2 as _cv2  # type: ignore
+            cv2_mod = _cv2
+        except ImportError:
+            print("[warn] --show requires opencv-python (`pip install opencv-python`). Continuing headless.", file=sys.stderr)
+
     try:
         with tracks_path.open("w", encoding="utf-8") as tf:
             for frame_rgb, ts_ms, nominal_fps in _chained_frames():
@@ -284,11 +293,21 @@ def run_pipeline(
                 status_counts[record["status"]] = status_counts.get(record["status"], 0) + 1
                 tf.write(json.dumps(record) + "\n")
 
-                if not no_video_out:
+                overlay = None
+                if not no_video_out or cv2_mod is not None:
+                    overlay = render_overlay(frame_rgb, record, mask)
+
+                if not no_video_out and overlay is not None:
                     if writer is None:
                         writer = AnnotatedVideoWriter(annotated_path, fps=nominal_fps)
-                    overlay = render_overlay(frame_rgb, record, mask)
                     writer.write(overlay)
+
+                if cv2_mod is not None and overlay is not None:
+                    cv2_mod.imshow("PROJECT ATLAS - Level 3 (Press q to quit)", overlay[:, :, ::-1])
+                    key = cv2_mod.waitKey(1) & 0xFF
+                    if key in (ord("q"), 27):
+                        frame_count += 1
+                        break
 
                 frame_count += 1
                 if max_frames > 0 and frame_count >= max_frames:
@@ -298,10 +317,14 @@ def run_pipeline(
                     target_dt = 1.0 / nominal_fps
                     if dt < target_dt:
                         time.sleep(target_dt - dt)
+    except KeyboardInterrupt:
+        pass
     finally:
         tracker.close()
         if writer is not None:
             writer.close()
+        if cv2_mod is not None:
+            cv2_mod.destroyAllWindows()
 
     arr = np.array(latencies_ms, dtype=np.float64) if latencies_ms else np.array([0.0])
     avg_ms = float(arr.mean())
@@ -334,6 +357,7 @@ def main() -> None:
     parser.add_argument("--no-video-out", action="store_true", help="Skip writing annotated.mp4 (max throughput)")
     parser.add_argument("--realtime", action="store_true", help="Pace video file playback at nominal FPS")
     parser.add_argument("--no-init-wait", action="store_true", help="Do not pre-ground frame 0 before video loop")
+    parser.add_argument("--show", action="store_true", help="Display live preview window (requires opencv-python)")
     args = parser.parse_args()
 
     summary = run_pipeline(
@@ -348,6 +372,7 @@ def main() -> None:
         no_video_out=args.no_video_out,
         realtime=args.realtime,
         no_init_wait=args.no_init_wait,
+        show=args.show,
     )
     print(json.dumps(summary, indent=2))
 
