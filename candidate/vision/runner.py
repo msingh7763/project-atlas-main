@@ -236,6 +236,7 @@ def run_pipeline(
     watch_seconds: float = 0.0,
     no_video_out: bool = False,
     realtime: bool = False,
+    no_init_wait: bool = False,
 ) -> dict:
     if bool(video_path) == bool(live_source):
         raise ValueError("Provide exactly one of --video or --live.")
@@ -254,6 +255,20 @@ def run_pipeline(
         else iter_live_frames(live_source, watch_seconds=watch_seconds, max_frames=max_frames)
     )
 
+    # For complete video files with a live VLM, pre-ground frame 0 once before entering
+    # the non-blocking frame loop so short clips track from frame 0 onward.
+    first_item = None
+    if video_path and not no_init_wait and grounder.is_live_api_configured and mock_grounding is None:
+        first_item = next(frames_iter, None)
+        if first_item is not None:
+            tracker.worker.submit_if_ready(first_item[0], prompt, first_item[1], force=True)
+            tracker.worker.wait_for_initial_result(timeout_s=8.0)
+
+    def _chained_frames():
+        if first_item is not None:
+            yield first_item
+        yield from frames_iter
+
     writer: Optional[AnnotatedVideoWriter] = None
     latencies_ms: list[float] = []
     status_counts: dict[str, int] = {"TRACKING": 0, "REACQUIRING": 0, "LOST": 0}
@@ -261,7 +276,7 @@ def run_pipeline(
 
     try:
         with tracks_path.open("w", encoding="utf-8") as tf:
-            for frame_rgb, ts_ms, nominal_fps in frames_iter:
+            for frame_rgb, ts_ms, nominal_fps in _chained_frames():
                 t0 = time.perf_counter()
                 record, mask = tracker.process_frame(frame_rgb, ts_ms, prompt)
                 latencies_ms.append((time.perf_counter() - t0) * 1000.0)
@@ -318,6 +333,7 @@ def main() -> None:
     parser.add_argument("--watch-seconds", type=float, default=0.0, help="Watch live frame_dir for N seconds")
     parser.add_argument("--no-video-out", action="store_true", help="Skip writing annotated.mp4 (max throughput)")
     parser.add_argument("--realtime", action="store_true", help="Pace video file playback at nominal FPS")
+    parser.add_argument("--no-init-wait", action="store_true", help="Do not pre-ground frame 0 before video loop")
     args = parser.parse_args()
 
     summary = run_pipeline(
@@ -331,6 +347,7 @@ def main() -> None:
         watch_seconds=args.watch_seconds,
         no_video_out=args.no_video_out,
         realtime=args.realtime,
+        no_init_wait=args.no_init_wait,
     )
     print(json.dumps(summary, indent=2))
 

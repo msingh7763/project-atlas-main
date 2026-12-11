@@ -513,8 +513,8 @@ class SegmenterTracker:
             self.ema_area = None
             self.worker.submit_if_ready(frame_rgb, description, timestamp_ms, force=True)
 
-        # Submit async grounding on startup, when lost/reacquiring, or periodically on keyframes
-        need_startup = self.frame_idx == 0
+        # Submit async grounding on startup (if not already pre-grounded), when lost/reacquiring, or on keyframes
+        need_startup = self.frame_idx == 0 and self.worker.sync_age_ms() is None
         need_reacquire = self.status in ("LOST", "REACQUIRING")
         need_refresh = (timestamp_ms - self.last_ground_submit_ms) >= self.keyframe_interval_ms
         if need_startup or need_reacquire or need_refresh:

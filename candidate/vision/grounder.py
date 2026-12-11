@@ -313,6 +313,7 @@ class VisionGrounder:
         self.timeout_s = timeout_s
         self.local_grounder = LocalPromptGrounder()
         self.mock_payload: Any = self._load_mock(mock_grounding)
+        self._http = httpx.Client(timeout=self.timeout_s)
 
     @staticmethod
     def _load_mock(mock_grounding: Optional[str | dict[str, Any]]) -> Any:
@@ -368,7 +369,7 @@ class VisionGrounder:
         t0 = time.perf_counter()
         url = self.api_url or "https://api.openai.com/v1/chat/completions"
         model = self.model or "gpt-4o-mini"
-        b64 = _encode_jpeg_b64(frame_rgb)
+        b64 = _encode_jpeg_b64(frame_rgb, max_dim=480, quality=72)
         payload = {
             "model": model,
             "temperature": 0.0,
@@ -388,10 +389,9 @@ class VisionGrounder:
             "Authorization": f"Bearer {self.api_key}",
             "Content-Type": "application/json",
         }
-        with httpx.Client(timeout=self.timeout_s) as client:
-            resp = client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            body = resp.json()
+        resp = self._http.post(url, headers=headers, json=payload)
+        resp.raise_for_status()
+        body = resp.json()
 
         text = body["choices"][0]["message"]["content"]
         parsed = _extract_json_object(text)
@@ -418,7 +418,7 @@ class VisionGrounder:
             self.api_url
             or f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
         )
-        b64 = _encode_jpeg_b64(frame_rgb)
+        b64 = _encode_jpeg_b64(frame_rgb, max_dim=480, quality=72)
         gen_cfg: dict[str, Any] = {
             "temperature": 0.0,
             "responseMimeType": "application/json",
@@ -442,10 +442,9 @@ class VisionGrounder:
             "Content-Type": "application/json",
             "x-goog-api-key": self.api_key,
         }
-        with httpx.Client(timeout=self.timeout_s) as client:
-            resp = client.post(url, headers=headers, json=payload)
-            resp.raise_for_status()
-            body = resp.json()
+        resp = self._http.post(url, headers=headers, json=payload)
+        resp.raise_for_status()
+        body = resp.json()
 
         parts = body["candidates"][0]["content"]["parts"]
         text = "".join(p.get("text", "") for p in parts)
@@ -526,6 +525,18 @@ class AsyncGroundingWorker:
                 self._result_seq += 1
                 self._last_sync_wall_ms = now_ms
                 self._busy = False
+                self._cond.notify_all()
+
+    def wait_for_initial_result(self, timeout_s: float = 8.0) -> bool:
+        """Optionally wait before a batch video loop starts for frame-0 grounding."""
+        deadline = time.monotonic() + timeout_s
+        with self._cond:
+            while self._result_seq == 0 and not self._stop:
+                rem = deadline - time.monotonic()
+                if rem <= 0:
+                    return False
+                self._cond.wait(timeout=rem)
+            return self._result_seq > 0
 
     def submit_if_ready(
         self,
