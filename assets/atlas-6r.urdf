@@ -1,0 +1,135 @@
+<?xml version="1.0"?>
+<robot name="ATLAS-6R">
+  <!-- Generated directly from packages/robot-model/index.js -->
+  <material name="dark_slate"><color rgba="0.15 0.19 0.25 1.0"/></material>
+  <material name="atlas_orange"><color rgba="0.92 0.48 0.08 1.0"/></material>
+  <material name="steel"><color rgba="0.58 0.64 0.72 1.0"/></material>
+  <material name="cyan_jaw"><color rgba="0.22 0.74 0.97 1.0"/></material>
+
+  <link name="base_link">
+    <visual>
+      <origin xyz="0 0 0.1600" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.085" length="0.32"/></geometry>
+      <material name="dark_slate"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.1600" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.11" length="0.32"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="J1_base_yaw" type="revolute">
+    <parent link="base_link"/>
+    <child link="shoulder_link"/>
+    <origin xyz="0 0 0.32" rpy="0 0 0"/>
+    <axis xyz="0 0 1"/>
+    <limit lower="-2.9671" upper="2.9671" effort="120" velocity="2.2"/>
+  </joint>
+
+  <link name="shoulder_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><sphere radius="0.062"/></geometry>
+      <material name="dark_slate"/>
+    </visual>
+  </link>
+
+  <joint name="J2_shoulder_pitch" type="revolute">
+    <parent link="shoulder_link"/>
+    <child link="upper_arm_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-1.7453" upper="2.0944" effort="120" velocity="2"/>
+  </joint>
+
+  <link name="upper_arm_link">
+    <visual>
+      <origin xyz="0 0 0.2100" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.046" length="0.42"/></geometry>
+      <material name="atlas_orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0 0 0.2100" rpy="0 0 0"/>
+      <geometry><cylinder radius="0.046" length="0.42"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="J3_elbow_pitch" type="revolute">
+    <parent link="upper_arm_link"/>
+    <child link="forearm_link"/>
+    <origin xyz="0 0 0.42" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.2689" upper="2.0944" effort="80" velocity="2.4"/>
+  </joint>
+
+  <link name="forearm_link">
+    <visual>
+      <origin xyz="0.1900 0 0" rpy="0 1.5707963 0"/>
+      <geometry><cylinder radius="0.038" length="0.38"/></geometry>
+      <material name="atlas_orange"/>
+    </visual>
+    <collision>
+      <origin xyz="0.1900 0 0" rpy="0 1.5707963 0"/>
+      <geometry><cylinder radius="0.038" length="0.38"/></geometry>
+    </collision>
+  </link>
+
+  <joint name="J4_forearm_roll" type="revolute">
+    <parent link="forearm_link"/>
+    <child link="wrist_roll_link"/>
+    <origin xyz="0.38 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-3.1416" upper="3.1416" effort="40" velocity="3.2"/>
+  </joint>
+
+  <link name="wrist_roll_link"/>
+
+  <joint name="J5_wrist_pitch" type="revolute">
+    <parent link="wrist_roll_link"/>
+    <child link="wrist_pitch_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="0 1 0"/>
+    <limit lower="-2.0944" upper="2.0944" effort="40" velocity="3.2"/>
+  </joint>
+
+  <link name="wrist_pitch_link">
+    <visual>
+      <origin xyz="0 0 0" rpy="0 0 0"/>
+      <geometry><sphere radius="0.04"/></geometry>
+      <material name="steel"/>
+    </visual>
+  </link>
+
+  <joint name="J6_flange_roll" type="revolute">
+    <parent link="wrist_pitch_link"/>
+    <child link="gripper_link"/>
+    <origin xyz="0 0 0" rpy="0 0 0"/>
+    <axis xyz="1 0 0"/>
+    <limit lower="-3.1416" upper="3.1416" effort="25" velocity="4"/>
+  </joint>
+
+  <link name="gripper_link">
+    <visual>
+      <origin xyz="0.0630 0 0" rpy="0 1.5707963 0"/>
+      <geometry><cylinder radius="0.032" length="0.0980"/></geometry>
+      <material name="steel"/>
+    </visual>
+    <visual>
+      <origin xyz="0.1190 0.04 0" rpy="0 0 0"/>
+      <geometry><box size="0.055 0.012 0.026"/></geometry>
+      <material name="cyan_jaw"/>
+    </visual>
+    <visual>
+      <origin xyz="0.1190 -0.04 0" rpy="0 0 0"/>
+      <geometry><box size="0.055 0.012 0.026"/></geometry>
+      <material name="cyan_jaw"/>
+    </visual>
+  </link>
+
+  <joint name="tcp_fixed" type="fixed">
+    <parent link="gripper_link"/>
+    <child link="tcp_link"/>
+    <origin xyz="0.14 0 0" rpy="0 1.5707963 0"/>
+  </joint>
+  <link name="tcp_link"/>
+</robot>

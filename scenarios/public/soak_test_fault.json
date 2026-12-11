@@ -1,0 +1,69 @@
+{
+  "id": "soak_test_fault",
+  "name": "Level 1 — Sensor Uncertainty & Gripper Slip Fault",
+  "level": 1,
+  "description": "Combines a central 0.42 m barrier, shifted Processing Station B (+40 mm Y), bounded optical sensor uncertainty (+/-10 mm XY), and a transient first-attempt gripper slip fault (GRIPPER_SLIP_FAULT).",
+  "workspace": {
+    "xMin": -0.75,
+    "xMax": 0.85,
+    "yMin": -0.80,
+    "yMax": 0.80,
+    "zMin": 0.0,
+    "zMax": 1.15
+  },
+  "initialJoints": [0, 0, 0, 0, 1.5707963267948966, 0],
+  "platforms": [
+    {
+      "id": "source_station",
+      "label": "Source Station A",
+      "role": "source",
+      "position": [0.46, -0.34, 0.02],
+      "size": [0.18, 0.18, 0.04],
+      "yaw": 0
+    },
+    {
+      "id": "destination_station",
+      "label": "Processing Station B (Shifted)",
+      "role": "destination",
+      "position": [0.46, 0.38, 0.02],
+      "size": [0.18, 0.18, 0.04],
+      "yaw": 0
+    }
+  ],
+  "objects": [
+    {
+      "id": "EM-01",
+      "name": "Energy Module 01",
+      "position": [0.46, -0.34, 0.08],
+      "yaw": 0.25,
+      "size": [0.07, 0.07, 0.08]
+    }
+  ],
+  "destination": {
+    "id": "destination_station",
+    "targetObjectId": "EM-01",
+    "position": [0.46, 0.38, 0.08],
+    "surfaceZ": 0.04,
+    "tolerance": 0.025,
+    "zTolerance": 0.012,
+    "yawTolerance": null
+  },
+  "obstacles": [
+    {
+      "id": "baffle_upgraded",
+      "type": "box",
+      "position": [0.46, 0.0, 0.21],
+      "size": [0.22, 0.08, 0.42],
+      "yaw": 0
+    }
+  ],
+  "sensorNoise": {
+    "enabled": true,
+    "maxPositionError": 0.010,
+    "maxYawError": 0.08
+  },
+  "faultInjection": {
+    "enabled": true,
+    "gripperSlipAttempts": 1
+  }
+}

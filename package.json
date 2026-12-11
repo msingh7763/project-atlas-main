@@ -1,0 +1,27 @@
+{
+  "name": "project-atlas",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "PROJECT ATLAS — Autonomous Robotics Recovery Challenge (Candidate Workspace)",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "vite build",
+    "preview": "node apps/dashboard/server.js",
+    "sim": "node cli/sim.js",
+    "diagnostic": "node candidate/experiments/diagnostic_demo.js",
+    "diagnostic:py": "node cli/diagnostic-py.js",
+    "benchmark": "node cli/benchmark.js",
+    "validate": "node cli/validate.js",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

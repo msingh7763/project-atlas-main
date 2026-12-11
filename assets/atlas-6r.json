@@ -1,0 +1,111 @@
+{
+  "id": "ATLAS-6R",
+  "name": "ATLAS-6R Industrial 6-Axis Manipulator",
+  "dof": 6,
+  "units": {
+    "length": "meters",
+    "angle": "radians",
+    "time": "seconds"
+  },
+  "dimensions": {
+    "d1": 0.32,
+    "L2": 0.42,
+    "L3": 0.38,
+    "dTool": 0.14,
+    "baseRadius": 0.11
+  },
+  "joints": [
+    {
+      "index": 0,
+      "name": "J1_base_yaw",
+      "axis": "Z",
+      "min": -2.9671,
+      "max": 2.9671,
+      "maxVelocity": 2.2,
+      "maxAcceleration": 5.5
+    },
+    {
+      "index": 1,
+      "name": "J2_shoulder_pitch",
+      "axis": "Y",
+      "min": -1.7453,
+      "max": 2.0944,
+      "maxVelocity": 2,
+      "maxAcceleration": 5
+    },
+    {
+      "index": 2,
+      "name": "J3_elbow_pitch",
+      "axis": "Y",
+      "min": -2.2689,
+      "max": 2.0944,
+      "maxVelocity": 2.4,
+      "maxAcceleration": 6
+    },
+    {
+      "index": 3,
+      "name": "J4_forearm_roll",
+      "axis": "X",
+      "min": -3.1416,
+      "max": 3.1416,
+      "maxVelocity": 3.2,
+      "maxAcceleration": 8
+    },
+    {
+      "index": 4,
+      "name": "J5_wrist_pitch",
+      "axis": "Y",
+      "min": -2.0944,
+      "max": 2.0944,
+      "maxVelocity": 3.2,
+      "maxAcceleration": 8
+    },
+    {
+      "index": 5,
+      "name": "J6_flange_roll",
+      "axis": "X",
+      "min": -3.1416,
+      "max": 3.1416,
+      "maxVelocity": 4,
+      "maxAcceleration": 10
+    }
+  ],
+  "homeJoints": [
+    0,
+    0,
+    0,
+    0,
+    1.5707963267948966,
+    0
+  ],
+  "gripper": {
+    "openWidth": 0.11,
+    "closedWidth": 0.02,
+    "graspRadiusXY": 0.032,
+    "graspToleranceZ": 0.028,
+    "graspMinAlignmentCos": 0.94,
+    "actuationTime": 0.35,
+    "bodyRadius": 0.034
+  },
+  "linkRadii": {
+    "base": 0.085,
+    "upperArm": 0.046,
+    "forearm": 0.038,
+    "wrist": 0.032,
+    "gripper": 0.032
+  },
+  "timing": {
+    "moveCommandOverhead": 0.15,
+    "maxSpeedScale": 1,
+    "minSpeedScale": 0.05,
+    "defaultSpeedScale": 0.7
+  },
+  "workspace": {
+    "xMin": -0.75,
+    "xMax": 0.85,
+    "yMin": -0.8,
+    "yMax": 0.8,
+    "zMin": 0,
+    "zMax": 1.15
+  }
+}

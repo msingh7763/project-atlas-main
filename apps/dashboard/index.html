@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PROJECT ATLAS — Autonomous Robotics Recovery Dashboard</title>
+  <link rel="stylesheet" href="/src/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="badge-dot"></span>
+      <div>
+        <h1>PROJECT ATLAS</h1>
+        <p class="subtitle">ATLAS-6R Industrial Workcell Simulator</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="level-pill" id="header-level">Level 1 — Pick-and-Place, Obstacles &amp; Faults</div>
+      <div class="timer-box">
+        <span class="timer-label">ASSESSMENT TIMER</span>
+        <span class="timer-value" id="assessment-timer">03:00:00</span>
+        <button id="btn-timer-toggle" class="btn-xs">Start</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- Left Column: Mission Control & Level Progression -->
+    <aside class="panel-col">
+      <section class="card">
+        <h2>Mission Control</h2>
+        <div class="form-row">
+          <label for="select-scenario">Scenario</label>
+          <select id="select-scenario"></select>
+        </div>
+        <div class="form-grid-2">
+          <div class="form-row">
+            <label for="input-seed">Seed</label>
+            <input id="input-seed" type="number" value="42" step="1" />
+          </div>
+          <div class="form-row">
+            <label for="select-speed">Playback</label>
+            <select id="select-speed">
+              <option value="1">1.0x</option>
+              <option value="2" selected>2.0x</option>
+              <option value="5">5.0x</option>
+              <option value="0">Instant</option>
+            </select>
+          </div>
+        </div>
+
+        <details class="env-adjust">
+          <summary>Permitted Env Adjustments (Local Experiment)</summary>
+          <div class="form-grid-2">
+            <div class="form-row">
+              <label for="adj-dx">Obj ΔX (mm)</label>
+              <input id="adj-dx" type="number" value="0" min="-100" max="100" step="10" />
+            </div>
+            <div class="form-row">
+              <label for="adj-dy">Obj ΔY (mm)</label>
+              <input id="adj-dy" type="number" value="0" min="-100" max="100" step="10" />
+            </div>
+            <div class="form-row">
+              <label for="adj-yaw">Obj Yaw (°)</label>
+              <input id="adj-yaw" type="number" value="0" min="-180" max="180" step="15" />
+            </div>
+            <div class="form-row">
+              <label for="adj-dest-dy">Dest ΔY (mm)</label>
+              <input id="adj-dest-dy" type="number" value="0" min="-100" max="100" step="10" />
+            </div>
+          </div>
+        </details>
+
+        <div class="btn-group">
+          <button id="btn-run" class="btn-primary">Run Controller</button>
+          <button id="btn-pause" class="btn-secondary">Pause</button>
+          <button id="btn-reset" class="btn-secondary">Reset</button>
+        </div>
+
+        <div class="status-bar" id="exec-status">
+          <span class="pill pill-idle" id="exec-pill">IDLE</span>
+          <span id="exec-message">Ready to run candidate controller.</span>
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="card-header">
+          <h2>Level Progression</h2>
+          <button id="btn-refresh-progress" class="btn-xs">Refresh</button>
+        </div>
+        <div id="levels-list" class="levels-list"></div>
+        <div id="current-objective" class="objective-box"></div>
+      </section>
+    </aside>
+
+    <!-- Center Column: Interactive Three.js 3D Viewport + Logs -->
+    <section class="viewport-col">
+      <div class="viewport-wrap">
+        <div id="scene-container"></div>
+        <div class="viewport-hud-top">
+          <span id="hud-scenario">Scenario: baseline</span>
+          <span id="hud-time">t = 0.000 s</span>
+          <span id="hud-collision" class="hud-ok">CLEAR</span>
+        </div>
+        <div class="viewport-hud-bottom">
+          <span>Drag: Orbit | Right-Drag: Pan | Scroll: Zoom | Frame: Z-Up (R=X, G=Y, B=Z)</span>
+          <button id="btn-reset-cam" class="btn-xs">Reset View</button>
+        </div>
+      </div>
+
+      <section class="card log-card">
+        <div class="tabs">
+          <button class="tab active" data-tab="tab-logs">Execution Log</button>
+          <button class="tab" data-tab="tab-blackbox">Engineering Black Box (L2)</button>
+        </div>
+
+        <div id="tab-logs" class="tab-panel active">
+          <div id="log-output" class="log-stream"></div>
+        </div>
+
+        <div id="tab-blackbox" class="tab-panel">
+          <div id="blackbox-root" class="blackbox-scaffold">
+            <p class="muted">
+              <strong>Level 2 Scaffold — Engineering Black Box</strong><br />
+              Save your persistent shift handover (e.g., <code>handover.json</code>, <code>handover.md</code>, Python script, or <code>candidate/black-box/store.js</code>) under <code>candidate/black-box/</code>.
+            </p>
+            <div class="btn-group">
+              <button id="btn-bb-load" class="btn-secondary">Check Black Box Store</button>
+              <button id="btn-bb-export" class="btn-secondary">Preview Handover</button>
+            </div>
+            <pre id="blackbox-output" class="code-box">Status: Not yet implemented (unlock Level 2 to view shift records).</pre>
+          </div>
+        </div>
+      </section>
+    </section>
+
+    <!-- Right Column: Robot Telemetry & Performance Dashboard -->
+    <aside class="panel-col">
+      <section class="card">
+        <h2>Robot Telemetry</h2>
+        <div class="telemetry-kv">
+          <div><span>TCP (m)</span><code id="tel-tcp">[0.380, 0.000, 0.600]</code></div>
+          <div><span>Gripper</span><code id="tel-gripper">OPEN (110 mm)</code></div>
+          <div><span>Held Object</span><code id="tel-held">None</code></div>
+          <div><span>Collision</span><code id="tel-collision">Clear</code></div>
+          <div><span>Min Clearance</span><code id="tel-clearance">—</code></div>
+          <div><span>Last Command</span><code id="tel-last-cmd">—</code></div>
+        </div>
+        <h3>Joint Positions (rad / deg)</h3>
+        <div id="tel-joints" class="joints-grid"></div>
+        <h3>Mission Criteria</h3>
+        <ul id="tel-criteria" class="criteria-list"></ul>
+      </section>
+
+      <section class="card">
+        <h2>Performance Dashboard</h2>
+        <div class="metrics-grid">
+          <div class="metric-tile">
+            <span class="m-label">Sim Time</span>
+            <strong id="m-time">0.000 s</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="m-label">Path Length</span>
+            <strong id="m-path">0.000 m</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="m-label">Joint Move</span>
+            <strong id="m-joint">0.000 rad</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="m-label">Commands</span>
+            <strong id="m-cmds">0</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="m-label">Collisions</span>
+            <strong id="m-col">0</strong>
+          </div>
+          <div class="metric-tile">
+            <span class="m-label">Session Pass</span>
+            <strong id="m-rate">0 / 0</strong>
+          </div>
+        </div>
+        <h3>Baseline vs Current</h3>
+        <div id="baseline-box" class="baseline-box muted">
+          No saved baseline yet. Run <code>npm run benchmark -- --scenario ... --save-baseline</code> in Level 2.
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
